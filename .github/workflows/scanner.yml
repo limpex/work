@@ -22,7 +22,7 @@ jobs:
 
       - name: Установка библиотек
         run: |
-          pip install requests curl_cffi numpy pandas openpyxl rapidfuzz
+          pip install requests[socks] pysocks curl_cffi numpy pandas openpyxl rapidfuzz
 
       - name: Запуск сканера
         env:
