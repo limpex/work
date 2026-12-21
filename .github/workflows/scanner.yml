@@ -1,0 +1,39 @@
+name: Pinnacle Value Scanner
+
+on:
+  schedule:
+    - cron: '*/20 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  run-scanner:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Загрузка файлов репозитория
+        uses: actions/checkout@v4
+
+      - name: Настройка Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Установка библиотек
+        run: |
+          pip install requests curl_cffi numpy pandas openpyxl rapidfuzz
+
+      - name: Запуск сканера
+        env:
+          MAX_BOT_TOKEN: ${{ secrets.MAX_BOT_TOKEN }}
+          RU_PROXY: ${{ secrets.RU_PROXY }}
+        run: |
+          python scanner_updated.py
+
+      - name: Сохранение Excel и CSV журнала
+        run: |
+          git config --local user.email "action@github.com"
+          git config --local user.name "GitHub Action"
+          git add value_bets_ru_log.csv value_bets_ru_log.xlsx seen_ru_events.json pin_history.json line_openings_log.csv journal_backups/ || true
+          git diff --quiet && git diff --staged --quiet || (git commit -m "Update journal [skip ci]" && git push)
