@@ -35,5 +35,5 @@ jobs:
         run: |
           git config --local user.email "action@github.com"
           git config --local user.name "GitHub Action"
-          git add value_bets_ru_log.csv value_bets_ru_log.xlsx seen_ru_events.json pin_history.json line_openings_log.csv journal_backups/ || true
+          git add -A value_bets_ru_log.csv value_bets_ru_log.xlsx seen_ru_events.json pin_history.json line_openings_log.csv journal_backups/ || true
           git diff --quiet && git diff --staged --quiet || (git commit -m "Update journal [skip ci]" && git push)
