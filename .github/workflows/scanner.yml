@@ -1,7 +1,6 @@
 name: Pinnacle Value Scanner
 
 on:
-  schedule:
   workflow_dispatch:
 
 permissions:
