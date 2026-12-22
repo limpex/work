@@ -2,8 +2,6 @@ name: Pinnacle Value Scanner
 
 on:
   schedule:
-    - cron: '*/10 3-20 * * *'   # Каждые 10 минут с 06:00 до 23:50 МСК
-    - cron: '0 21,0 * * *'      # Ночью каждые 3 часа: в 00:00 и 03:00 МСК (следующий в 06:00)
   workflow_dispatch:
 
 permissions:
