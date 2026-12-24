@@ -2548,6 +2548,65 @@ def send_daily_summary_max(journal):
 
 
 def send_tg(text):
+    def send_file_max(filepath, caption=""):
+    """Загружает Excel/CSV файл на сервер MAX и отправляет его пользователю в чат."""
+    if "ВАШ_ТОКЕН" in MAX_BOT_TOKEN or not MAX_BOT_TOKEN.strip() or not os.path.exists(filepath):
+        return False
+    token_hdr = {"Authorization": MAX_BOT_TOKEN.strip()}
+    px = get_max_proxies()
+    try:
+        # 1. Получаем одноразовый URL для загрузки файла
+        r_up = requests.post(
+            "https://max.ru",
+            headers=token_hdr,
+            params={"type": "file"},
+            proxies=px,
+            timeout=15
+        )
+        if r_up.status_code != 200:
+            print(f"  ⚠️ MAX Upload URL HTTP {r_up.status_code}: {r_up.text[:150]}")
+            return False
+        upload_url = r_up.json().get("url")
+        if not upload_url:
+            return False
+
+        # 2. Загружаем сам файл и получаем его file_token
+        fname = os.path.basename(filepath)
+        with open(filepath, "rb") as f_obj:
+            r_file = requests.post(
+                upload_url,
+                headers=token_hdr,
+                files={"data": (fname, f_obj, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")},
+                proxies=px,
+                timeout=30
+            )
+        if r_file.status_code != 200:
+            print(f"  ⚠️ MAX File Push HTTP {r_file.status_code}: {r_file.text[:150]}")
+            return False
+        file_payload = r_file.json()
+
+        # 3. Отправляем сообщение с прикреплённым файлом пользователю
+        body = {
+            "text": caption,
+            "attachments": [{"type": "file", "payload": file_payload}]
+        }
+        r_msg = requests.post(
+            "https://max.ru",
+            headers={**token_hdr, "Content-Type": "application/json"},
+            params={"user_id": int(str(MAX_USER_ID).strip())},
+            json=body,
+            proxies=px,
+            timeout=15
+        )
+        if r_msg.status_code == 200:
+            print(f"📎 Файл {fname} успешно отправлен в MAX.")
+            return True
+        else:
+            print(f"  ⚠️ MAX Send File HTTP {r_msg.status_code}: {r_msg.text[:150]}")
+            return False
+    except Exception as e:
+        print(f"  ⚠️ MAX File API ошибка: {e}")
+        return False
     """Отправляет уведомления о найденных валуях в мессенджер MAX (Grays Sports Almanac)."""
     if "ВАШ_ТОКЕН" in MAX_BOT_TOKEN or not MAX_BOT_TOKEN.strip():
         return
