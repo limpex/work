@@ -3332,7 +3332,7 @@ def run_adaptive_loop():
         _time.sleep(sleep_sec)
 
 if __name__ == "__main__":
-    run_adaptive_loop()
+   run_scanner()
 
 
 
