@@ -2,7 +2,9 @@ name: Pinnacle Value Scanner
 
 on:
   workflow_dispatch:
-
+concurrency:
+  group: scanner-lock
+  cancel-in-progress: false
 jobs:
   run-scanner:
     runs-on: ubuntu-latest
