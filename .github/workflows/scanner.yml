@@ -3,15 +3,26 @@ name: Pinnacle Value Scanner
 on:
   workflow_dispatch:
 
-permissions:
-  contents: write
-
 jobs:
   run-scanner:
     runs-on: ubuntu-latest
     steps:
-      - name: Загрузка файлов репозитория
+      - name: Загрузка кода
         uses: actions/checkout@v4
+
+      - name: Приватный кэш журнала и истории линий
+        uses: actions/cache@v4
+        with:
+          path: |
+            value_bets_ru_log.csv
+            value_bets_ru_log.xlsx
+            seen_ru_events.json
+            pin_history.json
+            line_openings_log.csv
+            last_summary_date.txt
+          key: scanner-state-${{ github.run_id }}
+          restore-keys: |
+            scanner-state-
 
       - name: Настройка Python и кэша pip
         uses: actions/setup-python@v5
@@ -27,13 +38,7 @@ jobs:
       - name: Запуск сканера
         env:
           MAX_BOT_TOKEN: ${{ secrets.MAX_BOT_TOKEN }}
+          MAX_USER_ID: ${{ secrets.MAX_USER_ID }}
           RU_PROXY: ${{ secrets.RU_PROXY }}
         run: |
           python scanner_updated.py
-
-      - name: Сохранение Excel и CSV журнала
-        run: |
-          git config --local user.email "action@github.com"
-          git config --local user.name "GitHub Action"
-          git add -A
-          git diff --quiet && git diff --staged --quiet || (git commit -m "Update journal [skip ci]" && git push)
