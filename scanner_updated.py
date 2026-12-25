@@ -924,8 +924,9 @@ def fetch_betcity_lines():
             err_s = str(e)
             print(f"  ⚠️ Бетсити (id_sp={sp_code}): ошибка ({err_s[:80]})", flush=True)
             if "502" in err_s or "CONNECT tunnel" in err_s or "Proxy" in err_s:
-                print("  🛑 Прокси RU_PROXY недоступен (502) — пропускаю оставшиеся разделы Бетсити.")
-                break
+                print("  ⚠️ Прокси RU_PROXY недоступен (502) — отключаю RU_PROXY на этот прогон и пробую напрямую...")
+                globals()["RU_PROXY"] = ""
+                continue
 
     if not chmps:
         print("  ⚠️ Бетсити: не удалось загрузить разделы спорта.")
@@ -2556,6 +2557,48 @@ def send_daily_summary_max(journal):
         pass
 
 
+def send_file_max(filepath, caption=""):
+    """Загружает Excel/CSV файл на сервер MAX и отправляет его пользователю в чат."""
+    if "ВАШ_ТОКЕН" in MAX_BOT_TOKEN or not MAX_BOT_TOKEN.strip() or not os.path.exists(filepath):
+        return False
+    token_hdr = {"Authorization": MAX_BOT_TOKEN.strip()}
+    px = get_max_proxies()
+    api_base = "https://" + ".".join(["platform-api", "max", "ru"])
+    try:
+        r_up = requests.post(f"{api_base}/uploads", headers=token_hdr, params={"type": "file"}, proxies=px, timeout=15)
+        if r_up.status_code != 200:
+            return False
+        upload_url = r_up.json().get("url")
+        if not upload_url:
+            return False
+        fname = os.path.basename(filepath)
+        with open(filepath, "rb") as f_obj:
+            r_file = requests.post(
+                upload_url,
+                headers=token_hdr,
+                files={"data": (fname, f_obj, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")},
+                proxies=px,
+                timeout=30,
+            )
+        if r_file.status_code != 200:
+            return False
+        file_payload = r_file.json()
+        body = {"text": caption, "attachments": [{"type": "file", "payload": file_payload}]}
+        r_msg = requests.post(
+            f"{api_base}/messages",
+            headers={**token_hdr, "Content-Type": "application/json"},
+            params={"user_id": int(str(MAX_USER_ID).strip())},
+            json=body,
+            proxies=px,
+            timeout=15,
+        )
+        if r_msg.status_code == 200:
+            print(f"📎 Файл {fname} успешно отправлен в MAX.")
+            return True
+    except Exception as e:
+        print(f"  ⚠️ MAX File API ошибка: {e}")
+    return False
+
 def send_tg(text):
     """Отправляет уведомления о найденных валуях в мессенджер MAX (Grays Sports Almanac)."""
     if "ВАШ_ТОКЕН" in MAX_BOT_TOKEN or not MAX_BOT_TOKEN.strip():
@@ -3274,7 +3317,10 @@ def run_adaptive_loop():
         _time.sleep(sleep_sec)
 
 if __name__ == "__main__":
-    run_adaptive_loop()
+    if IN_COLAB:
+        run_adaptive_loop()
+    else:
+        run_scanner()
 
 
 
