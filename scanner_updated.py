@@ -39,7 +39,7 @@ except Exception:
 
 # ================= НАСТРОЙКИ ПОЛЬЗОВАТЕЛЯ =================
 MAX_BOT_TOKEN = os.environ.get("MAX_BOT_TOKEN", "")
-MAX_USER_ID = "4915087"
+MAX_USER_ID = os.environ.get("MAX_USER_ID", "4915087")
 
 # Настройки российских букмекеров
 ENABLE_FONBET = True
@@ -1957,12 +1957,16 @@ class BetJournal:
                     sheet.column_dimensions[col_letter].width = min(max_len + 4, 42)
             ws.freeze_panes = "A2"
 
-        bask_rows = [r for r in sorted_rows if "🏀" in str(r.get("Лига", "")) or "баскетбол" in str(r.get("Лига", "")).lower()]
-        voll_rows = [r for r in sorted_rows if "🏐" in str(r.get("Лига", "")) or "волейбол" in str(r.get("Лига", "")).lower()]
-        tenn_rows = [r for r in sorted_rows if "🎾" in str(r.get("Лига", "")) or "теннис" in str(r.get("Лига", "")).lower()]
-        hock_rows = [r for r in sorted_rows if "🏒" in str(r.get("Лига", "")) or "хоккей" in str(r.get("Лига", "")).lower()]
+        shadow_rows = [r for r in sorted_rows if str(r.get("Источник", "")) == "Shadow Test"]
+        shadow_ids = set(id(r) for r in shadow_rows)
+        live_rows = [r for r in sorted_rows if id(r) not in shadow_ids]
+
+        bask_rows = [r for r in live_rows if "🏀" in str(r.get("Лига", "")) or "баскетбол" in str(r.get("Лига", "")).lower()]
+        voll_rows = [r for r in live_rows if "🏐" in str(r.get("Лига", "")) or "волейбол" in str(r.get("Лига", "")).lower()]
+        tenn_rows = [r for r in live_rows if "🎾" in str(r.get("Лига", "")) or "теннис" in str(r.get("Лига", "")).lower()]
+        hock_rows = [r for r in live_rows if "🏒" in str(r.get("Лига", "")) or "хоккей" in str(r.get("Лига", "")).lower()]
         other_sp = set(id(r) for r in (bask_rows + voll_rows + tenn_rows + hock_rows))
-        foot_rows = [r for r in sorted_rows if id(r) not in other_sp]
+        foot_rows = [r for r in live_rows if id(r) not in other_sp]
 
         big_rows = [r for r in foot_rows if r.get("Тип", "Бигмаркет") == "Бигмаркет"]
         small_rows = [r for r in foot_rows if r.get("Тип") == "Смолмаркет"]
@@ -1973,6 +1977,7 @@ class BetJournal:
         _build_category_sheets(voll_rows, "Волейбол", "ROI Волейбол")
         _build_category_sheets(tenn_rows, "Теннис", "ROI Теннис")
         _build_category_sheets(hock_rows, "Хоккей", "ROI Хоккей")
+        _build_category_sheets(shadow_rows, "Тень (Shadow)", "ROI Тень (Shadow)")
 
         wb.save(xlsx_path)
 
@@ -2538,93 +2543,19 @@ def send_daily_summary_max(journal):
         f"📊 Флет: {tot_prof_flat:+.2f} ед. (ROI: {roi_flat:+.2f}%)"
     )
     send_tg(msg)
-    base_p, _ = os.path.splitext(journal.filepath)
-    send_file_max(
-        base_p + ".xlsx",
-        caption=f"📊 Актуальный Excel-журнал ставок на {now_msk.strftime('%d.%m.%Y')}",
-    )
     try:
         with open(flag_file, "w", encoding="utf-8") as f:
             f.write(today_tag)
-        print("📨 Вечерняя сводка статистики и Excel отправлены в MAX.")
+        print("📨 Вечерняя сводка статистики отправлена в MAX.")
     except Exception:
         pass
-
-
-def send_file_max(filepath, caption=""):
-    """Загружает Excel/CSV файл на сервер MAX и отправляет его пользователю в чат."""
-    if (
-        "ВАШ_ТОКЕН" in MAX_BOT_TOKEN
-        or not MAX_BOT_TOKEN.strip()
-        or not os.path.exists(filepath)
-    ):
-        return False
-    token_hdr = {"Authorization": MAX_BOT_TOKEN.strip()}
-    px = get_max_proxies()
-    api_base = "https://" + ".".join(["platform-api", "max", "ru"])
-    try:
-        r_up = requests.post(
-            f"{api_base}/uploads",
-            headers=token_hdr,
-            params={"type": "file"},
-            proxies=px,
-            timeout=15,
-        )
-        if r_up.status_code != 200:
-            print(f"  ⚠️ MAX Upload URL HTTP {r_up.status_code}: {r_up.text[:150]}")
-            return False
-        upload_url = r_up.json().get("url")
-        if not upload_url:
-            return False
-
-        fname = os.path.basename(filepath)
-        with open(filepath, "rb") as f_obj:
-            r_file = requests.post(
-                upload_url,
-                headers=token_hdr,
-                files={
-                    "data": (
-                        fname,
-                        f_obj,
-                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    )
-                },
-                proxies=px,
-                timeout=30,
-            )
-        if r_file.status_code != 200:
-            print(f"  ⚠️ MAX File Push HTTP {r_file.status_code}: {r_file.text[:150]}")
-            return False
-        file_payload = r_file.json()
-
-        body = {
-            "text": caption,
-            "attachments": [{"type": "file", "payload": file_payload}],
-        }
-        r_msg = requests.post(
-            f"{api_base}/messages",
-            headers={**token_hdr, "Content-Type": "application/json"},
-            params={"user_id": int(str(MAX_USER_ID).strip())},
-            json=body,
-            proxies=px,
-            timeout=15,
-        )
-        if r_msg.status_code == 200:
-            print(f"📎 Файл {fname} успешно отправлен в MAX.")
-            return True
-        else:
-            print(f"  ⚠️ MAX Send File HTTP {r_msg.status_code}: {r_msg.text[:150]}")
-            return False
-    except Exception as e:
-        print(f"  ⚠️ MAX File API ошибка: {e}")
-        return False
 
 
 def send_tg(text):
     """Отправляет уведомления о найденных валуях в мессенджер MAX (Grays Sports Almanac)."""
     if "ВАШ_ТОКЕН" in MAX_BOT_TOKEN or not MAX_BOT_TOKEN.strip():
         return
-    url = "https://" + ".".join(["platform-api", "max", "ru"]) + "/messages"
+    url = "https://platform-api.max.ru/messages"
     headers = {"Authorization": MAX_BOT_TOKEN.strip(), "Content-Type": "application/json"}
     params = {"user_id": int(str(MAX_USER_ID).strip())}
     try:
@@ -2984,8 +2915,8 @@ def run_scanner():
                 "EV (%)": round(ev_val * 100, 2),
                 "Банк (%)": round(kelly * 100, 2)
             })
-            if is_new and kelly > 0:
-                emoji = "💎" if is_small else "🔥"
+            if is_new:
+                emoji = "🧪" if source_tag == "Shadow Test" else ("💎" if is_small else "🔥")
                 if sp_icon != "⚽ Футбол":
                     league_line = f"{lg_cfg['name']} • {start_msk} МСК"
                 else:
@@ -3018,11 +2949,17 @@ def run_scanner():
     settle_results(journal, settled_map)
     send_daily_summary_max(journal)
 
+    if os.path.exists(".has_new_bets"):
+        os.remove(".has_new_bets")
     if new_alerts:
+        with open(".has_new_bets", "w") as f_flag:
+            f_flag.write(str(len(new_alerts)))
         new_alerts.sort(key=lambda x: x[0], reverse=True)
         top_msgs = [msg for _, msg in new_alerts[:15]]
         header_txt = f"📊 Найдено новых ставок: {len(new_alerts)} (топ по EV)\n" + ("─" * 20) + "\n"
         send_tg(header_txt + "\n".join(top_msgs))
+        base_xlsx, _ = os.path.splitext(journal.filepath)
+        send_file_max(base_xlsx + ".xlsx", caption=f"📊 Обновлённый Excel-журнал (включая вкладку ROI Тень)")
 
 
 
@@ -3332,7 +3269,7 @@ def run_adaptive_loop():
         _time.sleep(sleep_sec)
 
 if __name__ == "__main__":
-   run_scanner()
+    run_adaptive_loop()
 
 
 
