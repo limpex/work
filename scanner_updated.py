@@ -921,7 +921,11 @@ def fetch_betcity_lines():
                         chmps.update(c_dict)
             time.sleep(0.5)
         except Exception as e:
-            print(f"  ⚠️ Бетсити (id_sp={sp_code}): пропуск из-за таймаута ({e})", flush=True)
+            err_s = str(e)
+            print(f"  ⚠️ Бетсити (id_sp={sp_code}): ошибка ({err_s[:80]})", flush=True)
+            if "502" in err_s or "CONNECT tunnel" in err_s or "Proxy" in err_s:
+                print("  🛑 Прокси RU_PROXY недоступен (502) — пропускаю оставшиеся разделы Бетсити.")
+                break
 
     if not chmps:
         print("  ⚠️ Бетсити: не удалось загрузить разделы спорта.")
@@ -1294,7 +1298,6 @@ def fetch_marathon_lines():
         sport_slugs.append(("volleyball", "volleyball"))
 
     headers = {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36",
         "Accept": "application/json, text/plain, */*",
         "Referer": f"{base_mb}/su/betting/football",
         "X-Pan-Source": "WEB",
@@ -1370,6 +1373,8 @@ def fetch_marathon_lines():
                 _collect_from_item_map(r.json().get("itemMap", {}), sp_tag)
             else:
                 print(f"  ⚠️ Марафон ({slug}): HTTP {r.status_code}")
+                if r.status_code == 403:
+                    break
             time.sleep(0.3)
         except Exception as e:
             print(f"  ⚠️ Марафон ({slug}): {e}")
@@ -1508,8 +1513,7 @@ def verify_ru_odds_live(bookie, event_id, m_key, sel_raw, line):
             proto = "https" + "://"
             base_mb = proto + "www." + "marathonbet" + ".ru"
             hdrs_mb = {
-                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36",
-                "Accept": "application/json, text/plain, */*",
+                        "Accept": "application/json, text/plain, */*",
                 "Referer": f"{base_mb}/su/betting/football",
                 "X-Pan-Source": "WEB",
                 "X-Country-Code": "RU"
@@ -2000,7 +2004,6 @@ def fetch_sofascore_scores(days_back=1):
         proto + ".".join(["api", "sofascore", "com"]) + "/api/v1/sport",
     ]
     headers = {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36",
         "Accept": "application/json, text/plain, */*",
         "Accept-Language": "ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7",
         "Referer": proto + ".".join(["www", "sofascore", "com"]) + "/",
