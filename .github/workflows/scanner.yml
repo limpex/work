@@ -2,9 +2,11 @@ name: Pinnacle Value Scanner
 
 on:
   workflow_dispatch:
+
 concurrency:
   group: scanner-lock
   cancel-in-progress: false
+
 jobs:
   run-scanner:
     runs-on: ubuntu-latest
@@ -44,3 +46,23 @@ jobs:
           RU_PROXY: ${{ secrets.RU_PROXY }}
         run: |
           python scanner_updated.py
+
+      - name: Проверка наличия новых валуев
+        id: check_new
+        run: |
+          if [ -f ".has_new_bets" ]; then
+            echo "found=true" >> $GITHUB_OUTPUT
+          else
+            echo "found=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Сохранение журнала и Excel в Artifacts (только при новых валуях)
+        if: steps.check_new.outputs.found == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: betting-journal-${{ github.run_number }}
+          path: |
+            value_bets_ru_log.xlsx
+            value_bets_ru_log.csv
+            line_openings_log.csv
+          retention-days: 14
