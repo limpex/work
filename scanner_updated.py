@@ -912,7 +912,7 @@ def fetch_betcity_lines():
         params = {"rev": "8", "ver": "98", "csn": "ooca9s", "id_sp": sp_code}
         try:
             px = get_ru_proxies()
-            r = cffi_requests.get(url, params=params, headers=headers, proxies=px, impersonate="chrome124", timeout=12) if cffi_requests else requests.get(url, params=params, headers=headers, proxies=px, timeout=(5, 10))
+            r = cffi_requests.get(url, params=params, headers=headers, proxies=px, impersonate="chrome124", timeout=35) if cffi_requests else requests.get(url, params=params, headers=headers, proxies=px, timeout=(5, 10))
             if r.status_code == 200 and "json" in r.headers.get("Content-Type", ""):
                 sp_dict = r.json().get("reply", {}).get("sports", {})
                 if isinstance(sp_dict, dict) and sp_code in sp_dict:
@@ -1368,6 +1368,8 @@ def fetch_marathon_lines():
             r = cffi_requests.get(f"{api_base}/sports/by-slug/all-tournaments/prematch", params={"sportSlug": slug, "fullSnapshot": "true"}, headers=headers, proxies=get_ru_proxies(), impersonate="chrome124", timeout=25) if cffi_requests else requests.get(f"{api_base}/sports/by-slug/all-tournaments/prematch", params={"sportSlug": slug, "fullSnapshot": "true"}, headers=headers, proxies=get_ru_proxies(), timeout=25)
             if r.status_code == 200:
                 _collect_from_item_map(r.json().get("itemMap", {}), sp_tag)
+            else:
+                print(f"  ⚠️ Марафон ({slug}): HTTP {r.status_code}")
             time.sleep(0.3)
         except Exception as e:
             print(f"  ⚠️ Марафон ({slug}): {e}")
@@ -2660,7 +2662,7 @@ def get_market_correlation_group(m_key, sel, h_team, a_team):
 def run_scanner():
     from concurrent.futures import ThreadPoolExecutor
     t_start_fetch = time.time()
-    with ThreadPoolExecutor(max_workers=4) as executor:
+    with ThreadPoolExecutor(max_workers=2) as executor:
         fut_fon = executor.submit(fetch_fonbet_lines)
         fut_bc = executor.submit(fetch_betcity_lines)
         fut_mb = executor.submit(fetch_marathon_lines)
